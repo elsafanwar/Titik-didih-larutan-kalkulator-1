@@ -1,0 +1,800 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kalkulator Titik Didih</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Inter:wght@400..600&family=JetBrains+Mono:wght@400..600&display=swap">
+<style>
+/* Tata letak: kolom isian di kiri, hasil (termometer, langkah, grafik) di kanan; satu kolom di ponsel dengan bilah hasil melekat di bawah. */
+:root{
+  --bg:#F1F5F4; --surface:#FFFFFF; --surface-2:#E5ECEA; --fg:#10222A; --muted:#566B72; --line:#CDD9D6;
+  --accent:#D63F27; --accent-ink:#FFFFFF; --teal:#0A7480;
+  --warn:#7A4A00; --warn-bg:#FBF0D9; --err:#9E2617; --err-bg:#FBE5E1;
+  --font-display:'Bricolage Grotesque','Inter',system-ui,sans-serif;
+  --font-body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --font-mono:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0C171C; --surface:#13232A; --surface-2:#1B303A; --fg:#E6F0EE; --muted:#93A9B0; --line:#29434E;
+    --accent:#FF6B4F; --accent-ink:#1B0B07; --teal:#3CC1CC;
+    --warn:#F0C06A; --warn-bg:#33270F; --err:#FF9C8C; --err-bg:#3A1914; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0C171C; --surface:#13232A; --surface-2:#1B303A; --fg:#E6F0EE; --muted:#93A9B0; --line:#29434E;
+  --accent:#FF6B4F; --accent-ink:#1B0B07; --teal:#3CC1CC;
+  --warn:#F0C06A; --warn-bg:#33270F; --err:#FF9C8C; --err-bg:#3A1914; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:18px 24px}
+[hidden]{display:none!important}
+img{max-width:100%}
+.wrap{max-width:1120px;margin:0 auto}
+h1,h2,h3{font-family:var(--font-display);margin:0;text-wrap:balance}
+sub{font-size:.72em;line-height:0}
+.eyebrow{font-family:var(--font-mono);font-weight:500;font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--teal);margin:0 0 6px}
+h1{font-size:clamp(2rem,6.5vw,3.3rem);line-height:1.04;font-weight:700;letter-spacing:-.02em}
+.lede{max-width:62ch;color:var(--muted);margin:10px 0 14px}
+.formula{display:inline-block;font-family:var(--font-mono);font-weight:500;font-size:1.05rem;padding:6px 13px;border:1px solid var(--line);border-radius:8px;background:var(--surface);margin:0}
+.ruler{height:16px;margin-top:18px;opacity:.38;
+  background:
+   repeating-linear-gradient(90deg,var(--fg) 0 1px,transparent 1px 40px) left bottom/100% 16px no-repeat,
+   repeating-linear-gradient(90deg,var(--fg) 0 1px,transparent 1px 8px) left bottom/100% 7px no-repeat}
+
+.seg{display:flex;flex-wrap:wrap;gap:4px;background:var(--surface-2);padding:4px;border-radius:11px}
+.seg button{flex:1 1 auto;font:inherit;font-size:13.5px;font-weight:500;color:var(--muted);background:transparent;border:1px solid transparent;border-radius:8px;padding:8px 12px;cursor:pointer;min-width:0}
+.seg button:hover{color:var(--fg)}
+.seg button[aria-pressed="true"],.seg button[aria-selected="true"]{background:var(--surface);color:var(--fg);border-color:var(--line);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.tabs{margin-top:16px}
+.tabs button{font-size:14px;padding:10px 12px}
+
+.grid{display:grid;gap:18px;margin-top:16px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:920px){.grid{grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:start}}
+.stack{display:flex;flex-direction:column;gap:14px;min-width:0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}
+.card h2{font-size:1.02rem;font-weight:650;margin-bottom:12px;display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.card h2 .hint{font-family:var(--font-body);font-size:12px;font-weight:400;color:var(--muted)}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:12px}
+.row:first-of-type{margin-top:0}
+.field{min-width:0}
+.field label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:5px}
+input,select{font:inherit;font-size:15px;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:9px 11px;width:100%;min-width:0}
+input{font-family:var(--font-mono)}
+input::placeholder{color:var(--muted);opacity:.7}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.inp{display:flex;gap:6px}
+.inp select{width:auto;flex:0 0 auto;padding-inline:8px}
+.sub-type{margin-top:12px}
+.sub-type .seg button{font-size:13px;padding:7px 9px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:inherit;font-size:12.5px;color:var(--fg);background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:5px 11px;cursor:pointer}
+.chip:hover{border-color:var(--teal)}
+.btn{font:inherit;font-size:13.5px;font-weight:500;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 13px;cursor:pointer}
+.btn:hover{border-color:var(--teal)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.primary:hover{filter:brightness(1.06)}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+
+.res-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.res-top .seg{flex:0 0 auto}
+.res-top .seg button{padding:5px 12px;font-family:var(--font-mono)}
+.res-top span{font-size:12.5px;color:var(--muted)}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center}
+@media (max-width:560px){.hero{grid-template-columns:minmax(0,1fr)}}
+.lbl{font-size:12.5px;color:var(--muted);margin:0 0 4px}
+.big{font-family:var(--font-display);font-weight:700;font-size:clamp(2.4rem,9vw,3.7rem);line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;margin:0}
+.big small{font-family:var(--font-mono);font-weight:500;font-size:.34em;letter-spacing:0;color:var(--muted);margin-left:.35em}
+.sub{margin:8px 0 0;color:var(--muted);font-size:13.5px}
+.sub b{color:var(--accent);font-family:var(--font-mono);font-weight:600}
+.thermo{width:min(100%,250px);justify-self:center}
+.thermo svg,.plot svg{display:block;width:100%;height:auto}
+.tube{fill:var(--surface-2);stroke:var(--line);stroke-width:1.5}
+.joint{fill:var(--surface-2)}
+.merc{fill:var(--accent)}
+.tk{stroke:var(--muted);stroke-width:1}
+.tt{fill:var(--muted);font-family:var(--font-mono);font-size:11px}
+.pure{stroke:var(--teal);stroke-width:1.6;stroke-dasharray:4 3}
+.sol{stroke:var(--accent);stroke-width:2}
+.tl{font-family:var(--font-body);font-size:11px;fill:var(--muted)}
+.tv{font-family:var(--font-mono);font-size:12px;font-weight:600}
+.tv.t{fill:var(--teal)}
+.tv.a{fill:var(--accent)}
+.grd{stroke:var(--line);stroke-width:1}
+.axis{stroke:var(--muted);stroke-width:1.2}
+.ln1{stroke:var(--accent);stroke-width:2.4}
+.ln2{stroke:var(--teal);stroke-width:1.8;stroke-dasharray:6 4}
+.guide{stroke:var(--muted);stroke-width:1;stroke-dasharray:3 3}
+.dot{fill:var(--accent);stroke:var(--surface);stroke-width:2}
+.cap{font-size:12px;color:var(--muted);margin:8px 0 0}
+dl.det{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 14px;margin:0}
+dl.det dt,dl.det dd{margin:0;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
+dl.det dt{color:var(--muted)}
+dl.det dd{font-family:var(--font-mono);font-weight:500;text-align:right;font-variant-numeric:tabular-nums}
+dl.det dt:first-of-type,dl.det dt:first-of-type+dd{border-top:0}
+ol.steps{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:12px}
+ol.steps li{min-width:0}
+ol.steps h3{font-family:var(--font-body);font-size:13px;font-weight:600;margin-bottom:4px}
+.eq{font-family:var(--font-mono);font-size:13px;background:var(--surface-2);border-radius:8px;padding:8px 10px;overflow-x:auto;white-space:nowrap}
+.notice{border-radius:10px;padding:10px 12px;font-size:13.5px;margin:0 0 12px}
+.notice ul{margin:0;padding-left:18px}
+.notice.err{background:var(--err-bg);color:var(--err)}
+.notice.warn{background:var(--warn-bg);color:var(--warn)}
+.empty{color:var(--muted);font-size:14px;margin:0}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:22px;height:0;border-top:3px solid var(--accent);vertical-align:middle;margin-right:6px}
+.legend i.b{border-top:3px dashed var(--teal)}
+.hist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.hist li{padding:8px 0;border-top:1px solid var(--line);font-size:13.5px;overflow-wrap:anywhere}
+.hist li:first-child{border-top:0}
+.hist .mono{font-family:var(--font-mono)}
+.foot{font-size:12.5px;color:var(--muted);max-width:80ch;margin:18px 0 0}
+.dock{display:none}
+@media (max-width:919px){
+  .dock{display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;bottom:0;margin-top:14px;
+    background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));
+    box-shadow:0 -4px 16px rgba(0,0,0,.12);cursor:pointer;width:100%;text-align:left;color:var(--fg);font:inherit}
+  .dock .l{font-size:12px;color:var(--muted)}
+  .dock .v{font-family:var(--font-display);font-weight:700;font-size:1.5rem;line-height:1.1;font-variant-numeric:tabular-nums}
+  .dock .go{font-size:12px;color:var(--teal);white-space:nowrap}
+}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:999px;font-size:13px;z-index:20}
+</style>
+</head>
+<body>
+
+<main class="wrap">
+  <header>
+    <p class="eyebrow">Kimia · Sifat koligatif larutan</p>
+    <h1>Kalkulator Titik Didih</h1>
+    <p class="lede">Hitung titik didih larutan, cari massa zat terlarut yang diperlukan, atau tentukan Mr zat dari data percobaan. Pilih dari daftar atau ketik sendiri semua nilainya.</p>
+    <p class="formula" aria-label="Rumus kenaikan titik didih">ΔT<sub>b</sub> = K<sub>b</sub> · m · i</p>
+  </header>
+  <div class="ruler" aria-hidden="true"></div>
+
+  <div class="seg tabs" role="tablist" aria-label="Jenis perhitungan">
+    <button type="button" role="tab" data-mode="tb" aria-selected="true">Titik didih larutan</button>
+    <button type="button" role="tab" data-mode="massa" aria-selected="false">Cari massa zat</button>
+    <button type="button" role="tab" data-mode="mr" aria-selected="false">Cari M<sub>r</sub> zat</button>
+  </div>
+
+  <div class="grid">
+    <div class="stack">
+      <section class="card" aria-labelledby="h-pelarut">
+        <h2 id="h-pelarut">Pelarut <span class="hint">nilai bisa diubah</span></h2>
+        <div class="row">
+          <div class="field" style="grid-column:1/-1">
+            <label for="solvent">Pilih pelarut</label>
+            <select id="solvent"></select>
+          </div>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label for="tb0">Titik didih murni, T<sub>b</sub>° (°C)</label>
+            <input id="tb0" type="text" inputmode="decimal" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="kb">K<sub>b</sub> (°C·kg/mol)</label>
+            <input id="kb" type="text" inputmode="decimal" autocomplete="off">
+          </div>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="h-zat">
+        <h2 id="h-zat">Zat terlarut <span class="hint">menentukan M<sub>r</sub> dan faktor i</span></h2>
+        <div class="row">
+          <div class="field" style="grid-column:1/-1">
+            <label for="solute">Pilih zat</label>
+            <select id="solute"></select>
+          </div>
+        </div>
+        <div class="row" id="mrRow">
+          <div class="field">
+            <label for="mr">Massa molar, M<sub>r</sub> (g/mol)</label>
+            <input id="mr" type="text" inputmode="decimal" autocomplete="off">
+          </div>
+        </div>
+        <div class="sub-type">
+          <div class="lbl" style="margin-bottom:6px">Sifat zat dalam larutan</div>
+          <div class="seg" id="typeSeg" role="group" aria-label="Sifat zat">
+            <button type="button" data-type="non" aria-pressed="true">Non-elektrolit</button>
+            <button type="button" data-type="kuat" aria-pressed="false">Elektrolit kuat</button>
+            <button type="button" data-type="lemah" aria-pressed="false">Elektrolit lemah</button>
+            <button type="button" data-type="manual" aria-pressed="false">i manual</button>
+          </div>
+        </div>
+        <div class="row" id="ionRow">
+          <div class="field" id="nRow">
+            <label for="n">Jumlah ion hasil ionisasi (n)</label>
+            <input id="n" type="text" inputmode="decimal" autocomplete="off">
+          </div>
+          <div class="field" id="aRow">
+            <label for="alpha">Derajat ionisasi (α), 0 sampai 1</label>
+            <input id="alpha" type="text" inputmode="decimal" autocomplete="off">
+          </div>
+          <div class="field" id="iRow">
+            <label for="ifree">Faktor van't Hoff (i)</label>
+            <input id="ifree" type="text" inputmode="decimal" autocomplete="off" value="1">
+          </div>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="h-data">
+        <h2 id="h-data">Data larutan</h2>
+
+        <div data-panel="tb">
+          <div class="field">
+            <label for="cmode">Cara memasukkan konsentrasi</label>
+            <select id="cmode">
+              <option value="massa">Massa zat terlarut dan massa pelarut</option>
+              <option value="molal">Molalitas (m) langsung</option>
+              <option value="persen">Persen massa (% b/b)</option>
+            </select>
+          </div>
+          <div class="row" data-sub="massa">
+            <div class="field">
+              <label for="g">Massa zat terlarut</label>
+              <div class="inp"><input id="g" type="text" inputmode="decimal" autocomplete="off">
+                <select id="gUnit" aria-label="Satuan massa zat"><option value="mg">mg</option><option value="g" selected>g</option><option value="kg">kg</option></select></div>
+            </div>
+            <div class="field">
+              <label for="p">Massa pelarut</label>
+              <div class="inp"><input id="p" type="text" inputmode="decimal" autocomplete="off">
+                <select id="pUnit" aria-label="Satuan massa pelarut"><option value="mg">mg</option><option value="g" selected>g</option><option value="kg">kg</option></select></div>
+            </div>
+          </div>
+          <div class="row" data-sub="molal">
+            <div class="field">
+              <label for="molal">Molalitas, m (mol/kg)</label>
+              <input id="molal" type="text" inputmode="decimal" autocomplete="off" value="0,5">
+            </div>
+          </div>
+          <div class="row" data-sub="persen">
+            <div class="field">
+              <label for="wpct">Kadar zat terlarut (% b/b)</label>
+              <input id="wpct" type="text" inputmode="decimal" autocomplete="off" value="5">
+            </div>
+          </div>
+        </div>
+
+        <div data-panel="massa" hidden>
+          <div class="row">
+            <div class="field">
+              <label for="tTarget">Titik didih larutan yang diinginkan (°C)</label>
+              <input id="tTarget" type="text" inputmode="decimal" autocomplete="off" value="101">
+            </div>
+            <div class="field">
+              <label for="p2">Massa pelarut</label>
+              <div class="inp"><input id="p2" type="text" inputmode="decimal" autocomplete="off" value="1000">
+                <select id="p2Unit" aria-label="Satuan massa pelarut"><option value="mg">mg</option><option value="g" selected>g</option><option value="kg">kg</option></select></div>
+            </div>
+          </div>
+        </div>
+
+        <div data-panel="mr" hidden>
+          <div class="row">
+            <div class="field">
+              <label for="g3">Massa zat terlarut</label>
+              <div class="inp"><input id="g3" type="text" inputmode="decimal" autocomplete="off" value="9">
+                <select id="g3Unit" aria-label="Satuan massa zat"><option value="mg">mg</option><option value="g" selected>g</option><option value="kg">kg</option></select></div>
+            </div>
+            <div class="field">
+              <label for="p3">Massa pelarut</label>
+              <div class="inp"><input id="p3" type="text" inputmode="decimal" autocomplete="off" value="100">
+                <select id="p3Unit" aria-label="Satuan massa pelarut"><option value="mg">mg</option><option value="g" selected>g</option><option value="kg">kg</option></select></div>
+            </div>
+            <div class="field" style="grid-column:1/-1">
+              <label for="tObs">Titik didih larutan hasil pengukuran (°C)</label>
+              <input id="tObs" type="text" inputmode="decimal" autocomplete="off" value="100,28">
+            </div>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="btn" id="reset">Kembalikan ke contoh</button>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="h-contoh">
+        <h2 id="h-contoh">Contoh cepat</h2>
+        <div class="chips" id="examples"></div>
+      </section>
+    </div>
+
+    <div class="stack" id="hasil">
+      <section class="card" aria-labelledby="h-hasil">
+        <div class="res-top">
+          <h2 id="h-hasil" style="margin:0">Hasil</h2>
+          <div class="seg" id="unitSeg" role="group" aria-label="Satuan suhu">
+            <button type="button" data-unit="C" aria-pressed="true">°C</button>
+            <button type="button" data-unit="K" aria-pressed="false">K</button>
+            <button type="button" data-unit="F" aria-pressed="false">°F</button>
+          </div>
+        </div>
+        <div id="notices"></div>
+        <div id="resBody">
+          <div class="hero">
+            <div>
+              <p class="lbl" id="rLabel"></p>
+              <p class="big" id="rBig"></p>
+              <p class="sub" id="rSub"></p>
+            </div>
+            <div class="thermo" id="thermo"></div>
+          </div>
+          <p class="cap">Skala termometer diperbesar di sekitar titik didih. Garis putus-putus hijau menandai pelarut murni.</p>
+          <div class="actions">
+            <button type="button" class="btn primary" id="save">Simpan ke riwayat</button>
+            <button type="button" class="btn" id="copy">Salin langkah</button>
+          </div>
+        </div>
+        <p class="empty" id="resEmpty" hidden>Lengkapi isian di sebelah untuk melihat hasil.</p>
+      </section>
+
+      <section class="card" id="detCard" aria-labelledby="h-rinci">
+        <h2 id="h-rinci">Rincian</h2>
+        <dl class="det" id="det"></dl>
+      </section>
+
+      <section class="card" id="stepCard" aria-labelledby="h-langkah">
+        <h2 id="h-langkah">Langkah pengerjaan <span class="hint">suhu dalam °C</span></h2>
+        <ol class="steps" id="steps"></ol>
+      </section>
+
+      <section class="card" id="plotCard" aria-labelledby="h-grafik">
+        <h2 id="h-grafik">Titik didih terhadap molalitas</h2>
+        <div class="plot" id="plot"></div>
+        <div class="legend" id="legend"></div>
+      </section>
+
+      <section class="card" aria-labelledby="h-riwayat">
+        <h2 id="h-riwayat">Riwayat <span class="hint">hilang saat halaman ditutup</span></h2>
+        <ul class="hist" id="hist"></ul>
+        <p class="empty" id="histEmpty">Belum ada hasil tersimpan.</p>
+        <div class="actions" id="histActions" hidden><button type="button" class="btn" id="clearHist">Hapus riwayat</button></div>
+      </section>
+    </div>
+  </div>
+
+  <p class="foot">Rumus ΔT<sub>b</sub> = K<sub>b</sub> · m · i berlaku untuk zat terlarut yang tidak mudah menguap dan larutan encer. Nilai K<sub>b</sub> dan titik didih pelarut adalah data literatur pada tekanan 1 atm; ganti dengan nilai dari soal atau tabel Anda bila berbeda.</p>
+
+  <button type="button" class="dock" id="dock" aria-label="Lihat hasil lengkap">
+    <span><span class="l" id="dockL"></span><br><span class="v" id="dockV"></span></span>
+    <span class="go">Lihat rincian ↓</span>
+  </button>
+</main>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+
+<script>
+(function(){
+'use strict';
+var $=function(id){return document.getElementById(id)};
+
+var SOLVENTS=[
+  {id:'air',name:'Air (H₂O)',tb:100,kb:0.512},
+  {id:'etanol',name:'Etanol (C₂H₅OH)',tb:78.37,kb:1.22},
+  {id:'metanol',name:'Metanol (CH₃OH)',tb:64.7,kb:0.83},
+  {id:'aseton',name:'Aseton (C₃H₆O)',tb:56.05,kb:1.71},
+  {id:'benzena',name:'Benzena (C₆H₆)',tb:80.1,kb:2.53},
+  {id:'toluena',name:'Toluena (C₇H₈)',tb:110.6,kb:3.33},
+  {id:'sikloheksana',name:'Sikloheksana (C₆H₁₂)',tb:80.74,kb:2.79},
+  {id:'kloroform',name:'Kloroform (CHCl₃)',tb:61.2,kb:3.63},
+  {id:'ccl4',name:'Karbon tetraklorida (CCl₄)',tb:76.72,kb:5.03},
+  {id:'asetat',name:'Asam asetat (CH₃COOH)',tb:118.1,kb:3.07},
+  {id:'eter',name:'Dietil eter (C₄H₁₀O)',tb:34.55,kb:2.02},
+  {id:'cs2',name:'Karbon disulfida (CS₂)',tb:46.2,kb:2.34}
+];
+var SOLUTES=[
+  {group:'Non-elektrolit',items:[
+    {id:'glukosa',name:'Glukosa (C₆H₁₂O₆)',mr:180.16,n:1,a:1,t:'non'},
+    {id:'sukrosa',name:'Sukrosa (C₁₂H₂₂O₁₁)',mr:342.30,n:1,a:1,t:'non'},
+    {id:'urea',name:'Urea (CO(NH₂)₂)',mr:60.06,n:1,a:1,t:'non'},
+    {id:'gliserol',name:'Gliserol (C₃H₈O₃)',mr:92.09,n:1,a:1,t:'non'},
+    {id:'etglikol',name:'Etilen glikol (C₂H₆O₂)',mr:62.07,n:1,a:1,t:'non'},
+    {id:'etanolz',name:'Etanol (C₂H₅OH)',mr:46.07,n:1,a:1,t:'non'},
+    {id:'naftalena',name:'Naftalena (C₁₀H₈)',mr:128.17,n:1,a:1,t:'non'}
+  ]},
+  {group:'Elektrolit kuat',items:[
+    {id:'nacl',name:'Natrium klorida (NaCl)',mr:58.44,n:2,a:1,t:'kuat'},
+    {id:'kcl',name:'Kalium klorida (KCl)',mr:74.55,n:2,a:1,t:'kuat'},
+    {id:'kbr',name:'Kalium bromida (KBr)',mr:119.00,n:2,a:1,t:'kuat'},
+    {id:'nano3',name:'Natrium nitrat (NaNO₃)',mr:84.99,n:2,a:1,t:'kuat'},
+    {id:'naoh',name:'Natrium hidroksida (NaOH)',mr:40.00,n:2,a:1,t:'kuat'},
+    {id:'hcl',name:'Asam klorida (HCl)',mr:36.46,n:2,a:1,t:'kuat'},
+    {id:'cacl2',name:'Kalsium klorida (CaCl₂)',mr:110.98,n:3,a:1,t:'kuat'},
+    {id:'mgcl2',name:'Magnesium klorida (MgCl₂)',mr:95.21,n:3,a:1,t:'kuat'},
+    {id:'na2so4',name:'Natrium sulfat (Na₂SO₄)',mr:142.04,n:3,a:1,t:'kuat'},
+    {id:'k2so4',name:'Kalium sulfat (K₂SO₄)',mr:174.26,n:3,a:1,t:'kuat'},
+    {id:'caoh2',name:'Kalsium hidroksida (Ca(OH)₂)',mr:74.09,n:3,a:1,t:'kuat'},
+    {id:'alcl3',name:'Aluminium klorida (AlCl₃)',mr:133.34,n:4,a:1,t:'kuat'},
+    {id:'fecl3',name:'Besi(III) klorida (FeCl₃)',mr:162.20,n:4,a:1,t:'kuat'},
+    {id:'na3po4',name:'Natrium fosfat (Na₃PO₄)',mr:163.94,n:4,a:1,t:'kuat'},
+    {id:'al2so43',name:'Aluminium sulfat (Al₂(SO₄)₃)',mr:342.15,n:5,a:1,t:'kuat'}
+  ]},
+  {group:'Elektrolit lemah (α dapat diubah)',items:[
+    {id:'ch3cooh',name:'Asam asetat (CH₃COOH)',mr:60.05,n:2,a:0.02,t:'lemah'},
+    {id:'hcooh',name:'Asam format (HCOOH)',mr:46.03,n:2,a:0.04,t:'lemah'},
+    {id:'hf',name:'Asam fluorida (HF)',mr:20.01,n:2,a:0.08,t:'lemah'},
+    {id:'nh3',name:'Amonia (NH₃)',mr:17.03,n:2,a:0.01,t:'lemah'}
+  ]}
+];
+var EX=[
+  {t:'NaCl dalam air',sv:'air',su:'nacl',g:'11,7',p:'500'},
+  {t:'Glukosa dalam air',sv:'air',su:'glukosa',g:'36',p:'200'},
+  {t:'CaCl₂ dalam air',sv:'air',su:'cacl2',g:'55,5',p:'1000'},
+  {t:'Urea dalam etanol',sv:'etanol',su:'urea',g:'6',p:'250'},
+  {t:'Naftalena dalam benzena',sv:'benzena',su:'naftalena',g:'12,8',p:'100'}
+];
+var U={
+  C:{sym:'°C',conv:function(c){return c},delta:function(d){return d}},
+  K:{sym:'K',conv:function(c){return c+273.15},delta:function(d){return d}},
+  F:{sym:'°F',conv:function(c){return c*9/5+32},delta:function(d){return d*9/5}}
+};
+var S={mode:'tb',unit:'C',type:'non',hist:[],last:null};
+
+function num(id){var v=$(id).value.trim().replace(/\s/g,'').replace(',','.');return v===''?NaN:Number(v)}
+function swapSep(s){return s.replace(/[,.]/g,function(c){return c===','?'.':','})}
+function nf(x,d){if(!isFinite(x))return '—';return swapSep(x.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}))}
+function sig(x,s){s=s||4;if(!isFinite(x))return '—';if(x===0)return '0';return swapSep(x.toLocaleString('en-US',{maximumSignificantDigits:s}))}
+function toStr(x){return String(x).replace('.',',')}
+function decFor(dT){return dT>=0.5?2:(dT>=0.05?3:4)}
+function toG(id,uid){var v=num(id);var u=$(uid).value;return v*(u==='mg'?1e-3:(u==='kg'?1e3:1))}
+function fmtMass(g){if(g<1)return [sig(g*1000),'mg'];if(g>=1000)return [sig(g/1000),'kg'];return [sig(g),'g']}
+function plain(h){return h.replace(/<[^>]+>/g,'')}
+function nm(id){var o=$(id).selectedOptions[0];return o?o.textContent.replace(/\s*[(].*$/,'').replace(/…$/,''):''}
+
+function niceTicks(lo,hi,target){
+  var range=hi-lo;var raw=range/target;var mag=Math.pow(10,Math.floor(Math.log10(raw)));
+  var norm=raw/mag;var step=(norm<1.5?1:(norm<3?2:(norm<7?5:10)))*mag;
+  var ticks=[];
+  for(var v=Math.ceil(lo/step-1e-9)*step;v<=hi+1e-9;v+=step){ticks.push(+v.toFixed(10))}
+  var dec=Math.max(0,Math.min(6,-Math.floor(Math.log10(step)+1e-9)));
+  return {ticks:ticks,step:step,dec:dec};
+}
+
+/* ---------- pengisian pilihan ---------- */
+function fillSelects(){
+  var sv=$('solvent');
+  SOLVENTS.forEach(function(s){var o=document.createElement('option');o.value=s.id;o.textContent=s.name;sv.appendChild(o)});
+  var mo=document.createElement('option');mo.value='manual';mo.textContent='Pelarut lain (isi manual)…';sv.appendChild(mo);
+  var ss=$('solute');
+  SOLUTES.forEach(function(g){
+    var og=document.createElement('optgroup');og.label=g.group;
+    g.items.forEach(function(it){var o=document.createElement('option');o.value=it.id;o.textContent=it.name;og.appendChild(o)});
+    ss.appendChild(og);
+  });
+  var mz=document.createElement('option');mz.value='manual';mz.textContent='Zat lain (isi manual)…';ss.appendChild(mz);
+  var ex=$('examples');
+  EX.forEach(function(e,k){
+    var b=document.createElement('button');b.type='button';b.className='chip';b.textContent=e.t;b.setAttribute('data-ex',k);ex.appendChild(b);
+  });
+}
+function findSolute(id){for(var i=0;i<SOLUTES.length;i++){for(var j=0;j<SOLUTES[i].items.length;j++){if(SOLUTES[i].items[j].id===id)return SOLUTES[i].items[j]}}return null}
+function applySolvent(){
+  var id=$('solvent').value;
+  for(var i=0;i<SOLVENTS.length;i++){if(SOLVENTS[i].id===id){$('tb0').value=toStr(SOLVENTS[i].tb);$('kb').value=toStr(SOLVENTS[i].kb)}}
+}
+function applySolute(){
+  var it=findSolute($('solute').value);
+  if(!it)return;
+  $('mr').value=toStr(it.mr);$('n').value=toStr(it.n<2?2:it.n);$('alpha').value=toStr(it.a);
+  S.type=it.t;
+}
+
+/* ---------- tampilan isian ---------- */
+function updateVis(){
+  var mode=S.mode;
+  document.querySelectorAll('[data-panel]').forEach(function(p){p.hidden=p.getAttribute('data-panel')!==mode});
+  var cm=$('cmode').value;
+  document.querySelectorAll('[data-sub]').forEach(function(p){p.hidden=p.getAttribute('data-sub')!==cm});
+  var mrNeeded=(mode==='massa')||(mode==='tb'&&(cm==='massa'||cm==='persen'));
+  $('mrRow').hidden=!mrNeeded;
+  document.querySelectorAll('#typeSeg button').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-type')===S.type?'true':'false')});
+  document.querySelectorAll('.tabs button').forEach(function(b){b.setAttribute('aria-selected',b.getAttribute('data-mode')===mode?'true':'false')});
+  document.querySelectorAll('#unitSeg button').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-unit')===S.unit?'true':'false')});
+  $('nRow').hidden=!(S.type==='kuat'||S.type==='lemah');
+  $('aRow').hidden=S.type!=='lemah';
+  $('iRow').hidden=S.type!=='manual';
+  $('ionRow').hidden=S.type==='non';
+  return mrNeeded;
+}
+
+/* ---------- perhitungan ---------- */
+function compute(){
+  var errs=[],warns=[];
+  var tb0=num('tb0'),kb=num('kb');
+  if(!isFinite(tb0))errs.push('Isi titik didih pelarut murni.');
+  if(!(kb>0))errs.push('Isi Kb dengan angka lebih dari 0.');
+  var n=num('n'),a=num('alpha'),i=NaN;
+  if(S.type==='non'){i=1}
+  else if(S.type==='kuat'){if(!(n>=2))errs.push('Jumlah ion (n) minimal 2.');i=n}
+  else if(S.type==='lemah'){
+    if(!(n>=2))errs.push('Jumlah ion (n) minimal 2.');
+    if(!(a>=0&&a<=1))errs.push('Derajat ionisasi (α) harus di antara 0 dan 1.');
+    i=1+(n-1)*a;
+  } else {i=num('ifree');if(!(i>0))errs.push('Isi faktor i dengan angka lebih dari 0.')}
+
+  var mode=S.mode,cm=$('cmode').value;
+  var mrNeeded=(mode==='massa')||(mode==='tb'&&(cm==='massa'||cm==='persen'));
+  var Mr=num('mr');
+  if(mrNeeded&&!(Mr>0))errs.push('Isi massa molar (Mr) dengan angka lebih dari 0.');
+
+  var r={mode:mode,tb0:tb0,kb:kb,i:i,Mr:Mr,m:NaN,dT:NaN,tb:NaN,mol:NaN,gram:NaN,p:NaN,errs:errs,warns:warns,steps:[],summary:''};
+  var g,p,w,tT,tO;
+
+  if(mode==='tb'){
+    if(cm==='massa'){
+      g=toG('g','gUnit');p=toG('p','pUnit');
+      if(!(g>=0))errs.push('Isi massa zat terlarut (0 atau lebih).');
+      if(!(p>0))errs.push('Isi massa pelarut dengan angka lebih dari 0.');
+      if(!errs.length){r.mol=g/Mr;r.m=r.mol/(p/1000);r.gram=g;r.p=p}
+    } else if(cm==='molal'){
+      r.m=num('molal');
+      if(!(r.m>=0))errs.push('Isi molalitas (0 atau lebih).');
+    } else {
+      w=num('wpct');
+      if(!(w>=0&&w<100))errs.push('Persen massa harus di antara 0 dan 100.');
+      if(!errs.length){r.m=(w/(100-w))*1000/Mr}
+    }
+    if(!errs.length){r.dT=kb*i*r.m;r.tb=tb0+r.dT}
+  } else if(mode==='massa'){
+    tT=num('tTarget');p=toG('p2','p2Unit');
+    if(!isFinite(tT))errs.push('Isi titik didih larutan yang diinginkan.');
+    if(!(p>0))errs.push('Isi massa pelarut dengan angka lebih dari 0.');
+    if(!errs.length){
+      r.dT=tT-tb0;
+      if(!(r.dT>0)){errs.push('Titik didih yang diinginkan harus lebih tinggi dari pelarut murni ('+sig(tb0,5)+' °C).')}
+      else{r.m=r.dT/(kb*i);r.mol=r.m*p/1000;r.gram=r.mol*Mr;r.p=p;r.tb=tT}
+    }
+  } else {
+    g=toG('g3','g3Unit');p=toG('p3','p3Unit');tO=num('tObs');
+    if(!(g>0))errs.push('Isi massa zat terlarut dengan angka lebih dari 0.');
+    if(!(p>0))errs.push('Isi massa pelarut dengan angka lebih dari 0.');
+    if(!isFinite(tO))errs.push('Isi titik didih larutan hasil pengukuran.');
+    if(!errs.length){
+      r.dT=tO-tb0;
+      if(!(r.dT>0)){errs.push('Titik didih terukur harus lebih tinggi dari pelarut murni ('+sig(tb0,5)+' °C).')}
+      else{r.m=r.dT/(kb*i);r.mol=r.m*p/1000;r.Mr=g/r.mol;r.gram=g;r.p=p;r.tb=tO}
+    }
+  }
+  if(errs.length)return r;
+
+  if(r.m>2)warns.push('Molalitas lebih dari 2 mol/kg. Rumus paling tepat untuk larutan encer, jadi hasil ini perkiraan.');
+  if(S.type==='kuat'&&$('solvent').value!=='air'&&$('solvent').value!=='manual')warns.push('Elektrolit kuat sering tidak terionisasi penuh di pelarut selain air. Periksa nilai i.');
+  if(S.type==='lemah')warns.push('Derajat ionisasi bergantung pada konsentrasi. Gunakan α dari soal bila ada.');
+
+  var ist;
+  if(S.type==='non')ist='i = 1 (non-elektrolit tidak terionisasi)';
+  else if(S.type==='kuat')ist='i = n = '+sig(n)+' (elektrolit kuat, α = 1)';
+  else if(S.type==='lemah')ist='i = 1 + (n − 1)α = 1 + ('+sig(n)+' − 1)('+sig(a)+') = '+sig(i,5);
+  else ist='i = '+sig(i,5)+' (diberikan)';
+
+  var st=[];
+  var kbs=sig(kb,4),tb0s=sig(tb0,5),is=sig(i,5);
+  if(mode==='tb'){
+    if(cm==='massa')st.push(['Molalitas (g dan p dalam gram)','m = (g ÷ M<sub>r</sub>) × (1000 ÷ p) = ('+sig(r.gram)+' ÷ '+sig(Mr)+') × (1000 ÷ '+sig(r.p)+') = '+sig(r.m)+' mol/kg']);
+    else if(cm==='molal')st.push(['Molalitas','m = '+sig(r.m)+' mol/kg (diketahui)']);
+    else st.push(['Molalitas dari persen massa','m = w ÷ (100 − w) × 1000 ÷ M<sub>r</sub> = '+sig(num('wpct'))+' ÷ '+sig(100-num('wpct'))+' × 1000 ÷ '+sig(Mr)+' = '+sig(r.m)+' mol/kg']);
+    st.push(['Faktor van\'t Hoff',ist]);
+    st.push(['Kenaikan titik didih','ΔT<sub>b</sub> = K<sub>b</sub> × m × i = '+kbs+' × '+sig(r.m)+' × '+is+' = '+sig(r.dT)+' °C']);
+    st.push(['Titik didih larutan','T<sub>b</sub> = T<sub>b</sub>° + ΔT<sub>b</sub> = '+tb0s+' + '+sig(r.dT)+' = '+sig(r.tb,6)+' °C']);
+    r.summary=nm('solute')+' · '+(cm==='massa'?($('g').value+' '+$('gUnit').value+' dalam '+$('p').value+' '+$('pUnit').value+' '+nm('solvent').toLowerCase()):(cm==='molal'?'m = '+$('molal').value+' mol/kg':$('wpct').value+'% b/b')+' · '+nm('solvent').toLowerCase())+' → T<sub>b</sub> = '+nf(r.tb,decFor(r.dT))+' °C';
+  } else if(mode==='massa'){
+    st.push(['Kenaikan titik didih','ΔT<sub>b</sub> = T<sub>b</sub> − T<sub>b</sub>° = '+sig(tT,6)+' − '+tb0s+' = '+sig(r.dT)+' °C']);
+    st.push(['Faktor van\'t Hoff',ist]);
+    st.push(['Molalitas','m = ΔT<sub>b</sub> ÷ (K<sub>b</sub> × i) = '+sig(r.dT)+' ÷ ('+kbs+' × '+is+') = '+sig(r.m)+' mol/kg']);
+    st.push(['Mol zat terlarut','n = m × p ÷ 1000 = '+sig(r.m)+' × '+sig(r.p)+' ÷ 1000 = '+sig(r.mol)+' mol']);
+    st.push(['Massa zat terlarut','g = n × M<sub>r</sub> = '+sig(r.mol)+' × '+sig(Mr)+' = '+sig(r.gram)+' g']);
+    r.summary=nm('solute')+' · agar '+nm('solvent').toLowerCase()+' ('+$('p2').value+' '+$('p2Unit').value+') mendidih pada '+$('tTarget').value+' °C → '+fmtMass(r.gram).join(' ');
+  } else {
+    st.push(['Kenaikan titik didih','ΔT<sub>b</sub> = T<sub>b</sub> − T<sub>b</sub>° = '+sig(tO,6)+' − '+tb0s+' = '+sig(r.dT)+' °C']);
+    st.push(['Faktor van\'t Hoff',ist]);
+    st.push(['Molalitas','m = ΔT<sub>b</sub> ÷ (K<sub>b</sub> × i) = '+sig(r.dT)+' ÷ ('+kbs+' × '+is+') = '+sig(r.m)+' mol/kg']);
+    st.push(['Mol zat terlarut','n = m × p ÷ 1000 = '+sig(r.m)+' × '+sig(r.p)+' ÷ 1000 = '+sig(r.mol)+' mol']);
+    st.push(['Massa molar relatif','M<sub>r</sub> = g ÷ n = '+sig(r.gram)+' ÷ '+sig(r.mol)+' = '+sig(r.Mr)+' g/mol']);
+    r.summary=$('g3').value+' '+$('g3Unit').value+' zat dalam '+$('p3').value+' '+$('p3Unit').value+' '+nm('solvent').toLowerCase()+', T<sub>b</sub> '+$('tObs').value+' °C → M<sub>r</sub> ≈ '+sig(r.Mr);
+  }
+  r.steps=st;
+  return r;
+}
+
+/* ---------- gambar ---------- */
+function thermoSVG(t0,t1,u){
+  var a=U[u].conv(t0),b=U[u].conv(t1),dT=b-a;
+  var pad=Math.max(dT*0.6,u==='F'?0.45:0.25);
+  var lo=a-pad,hi=b+pad,Y0=250,Y1=24;
+  var y=function(v){return Y0-(v-lo)/(hi-lo)*(Y0-Y1)};
+  var tk=niceTicks(lo,hi,6);
+  var dd=decFor(U[u].delta===U.F.delta?(t1-t0):(t1-t0));
+  var ya=y(a),yb=y(b);
+  var s='<svg viewBox="0 0 280 310" role="img" aria-label="Termometer: titik didih pelarut murni '+nf(a,dd)+' '+U[u].sym+', larutan '+nf(b,dd)+' '+U[u].sym+'">';
+  s+='<circle class="tube" cx="105" cy="276" r="25"/>';
+  s+='<rect class="tube" x="96" y="12" width="18" height="258" rx="9"/>';
+  s+='<rect class="joint" x="97.5" y="246" width="15" height="22"/>';
+  tk.ticks.forEach(function(v){
+    var yy=y(v);
+    s+='<line class="tk" x1="84" x2="96" y1="'+yy.toFixed(1)+'" y2="'+yy.toFixed(1)+'"/>';
+    s+='<text class="tt" x="80" y="'+(yy+4).toFixed(1)+'" text-anchor="end">'+nf(v,tk.dec)+'</text>';
+  });
+  s+='<circle class="merc" cx="105" cy="276" r="17"/>';
+  s+='<rect class="merc" x="101" y="'+yb.toFixed(1)+'" width="8" height="'+(276-yb).toFixed(1)+'" rx="4"/>';
+  s+='<line class="pure" x1="84" x2="132" y1="'+ya.toFixed(1)+'" y2="'+ya.toFixed(1)+'"/>';
+  s+='<text class="tl" x="136" y="'+(ya+14).toFixed(1)+'">Pelarut murni</text>';
+  s+='<text class="tv t" x="136" y="'+(ya+28).toFixed(1)+'">'+nf(a,dd)+' '+U[u].sym+'</text>';
+  s+='<line class="sol" x1="114" x2="132" y1="'+yb.toFixed(1)+'" y2="'+yb.toFixed(1)+'"/>';
+  s+='<text class="tl" x="136" y="'+(yb-18).toFixed(1)+'">Larutan</text>';
+  s+='<text class="tv a" x="136" y="'+(yb-5).toFixed(1)+'">'+nf(b,dd)+' '+U[u].sym+'</text>';
+  s+='</svg>';
+  return s;
+}
+function chartSVG(r,u){
+  var W=520,H=270,L=60,Rr=16,T=16,B=46;
+  var raw=Math.max(r.m*1.5,0.5);
+  var st=niceTicks(0,raw,5);
+  var xmax=Math.ceil(raw/st.step-1e-9)*st.step;
+  var xt=niceTicks(0,xmax,5);
+  var iMax=Math.max(r.i,1);
+  var a=U[u].conv(r.tb0),top=U[u].conv(r.tb0+iMax*r.kb*xmax);
+  var yt=niceTicks(a,top,5);
+  var X=function(v){return L+v/xmax*(W-L-Rr)};
+  var Y=function(v){return H-B-(v-a)/(top-a)*(H-B-T)};
+  var s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Grafik titik didih terhadap molalitas">';
+  yt.ticks.forEach(function(v){
+    var yy=Y(v);
+    s+='<line class="grd" x1="'+L+'" x2="'+(W-Rr)+'" y1="'+yy.toFixed(1)+'" y2="'+yy.toFixed(1)+'"/>';
+    s+='<text class="tt" x="'+(L-8)+'" y="'+(yy+4).toFixed(1)+'" text-anchor="end">'+nf(v,yt.dec)+'</text>';
+  });
+  xt.ticks.forEach(function(v){
+    var xx=X(v);
+    s+='<line class="tk" x1="'+xx.toFixed(1)+'" x2="'+xx.toFixed(1)+'" y1="'+(H-B)+'" y2="'+(H-B+5)+'"/>';
+    s+='<text class="tt" x="'+xx.toFixed(1)+'" y="'+(H-B+18)+'" text-anchor="middle">'+nf(v,xt.dec)+'</text>';
+  });
+  s+='<line class="axis" x1="'+L+'" x2="'+(W-Rr)+'" y1="'+(H-B)+'" y2="'+(H-B)+'"/>';
+  s+='<line class="axis" x1="'+L+'" x2="'+L+'" y1="'+T+'" y2="'+(H-B)+'"/>';
+  if(r.i!==1){
+    var b2=U[u].conv(r.tb0+r.kb*xmax);
+    s+='<line class="ln2" x1="'+X(0).toFixed(1)+'" y1="'+Y(a).toFixed(1)+'" x2="'+X(xmax).toFixed(1)+'" y2="'+Y(b2).toFixed(1)+'"/>';
+  }
+  var b1=U[u].conv(r.tb0+r.i*r.kb*xmax);
+  s+='<line class="ln1" x1="'+X(0).toFixed(1)+'" y1="'+Y(a).toFixed(1)+'" x2="'+X(xmax).toFixed(1)+'" y2="'+Y(b1).toFixed(1)+'"/>';
+  var px=X(r.m),pv=U[u].conv(r.tb),py=Y(pv);
+  s+='<line class="guide" x1="'+L+'" x2="'+px.toFixed(1)+'" y1="'+py.toFixed(1)+'" y2="'+py.toFixed(1)+'"/>';
+  s+='<line class="guide" x1="'+px.toFixed(1)+'" x2="'+px.toFixed(1)+'" y1="'+py.toFixed(1)+'" y2="'+(H-B)+'"/>';
+  s+='<circle class="dot" cx="'+px.toFixed(1)+'" cy="'+py.toFixed(1)+'" r="6"/>';
+  var left=px<L+(W-L-Rr)*0.55;
+  var lx=left?px+11:px-11,ly=left?py+22:py-12;
+  s+='<text class="tv a" x="'+lx.toFixed(1)+'" y="'+ly.toFixed(1)+'" text-anchor="'+(left?'start':'end')+'">m = '+sig(r.m,3)+' · '+nf(pv,decFor(r.dT))+' '+U[u].sym+'</text>';
+  s+='<text class="tl" x="'+((L+W-Rr)/2).toFixed(1)+'" y="'+(H-6)+'" text-anchor="middle">molalitas, m (mol/kg)</text>';
+  s+='<text class="tl" transform="translate(13 '+((T+H-B)/2).toFixed(1)+') rotate(-90)" text-anchor="middle">titik didih ('+U[u].sym+')</text>';
+  s+='</svg>';
+  return s;
+}
+
+/* ---------- tampilan hasil ---------- */
+function render(){
+  S.last=null;
+  updateVis();
+  var r=compute();
+  var nb=$('notices');
+  var u=S.unit,un=U[u];
+  if(r.errs.length){
+    nb.innerHTML='<div class="notice err"><ul>'+r.errs.map(function(e){return '<li>'+e+'</li>'}).join('')+'</ul></div>';
+    $('resBody').hidden=true;$('resEmpty').hidden=false;
+    $('detCard').hidden=true;$('stepCard').hidden=true;$('plotCard').hidden=true;
+    $('dockL').textContent='Hasil';$('dockV').textContent='—';
+    return;
+  }
+  S.last=r;
+  nb.innerHTML=r.warns.length?'<div class="notice warn"><ul>'+r.warns.map(function(e){return '<li>'+e+'</li>'}).join('')+'</ul></div>':'';
+  $('resBody').hidden=false;$('resEmpty').hidden=true;
+  $('detCard').hidden=false;$('stepCard').hidden=false;$('plotCard').hidden=false;
+
+  var dd=decFor(r.dT),dTu=un.delta(r.dT);
+  var lbl,big,bigTxt;
+  if(r.mode==='tb'){
+    lbl='Titik didih larutan, T<sub>b</sub>';
+    bigTxt=nf(un.conv(r.tb),dd);big=bigTxt+'<small>'+un.sym+'</small>';
+  } else if(r.mode==='massa'){
+    var fm=fmtMass(r.gram);lbl='Massa zat terlarut yang diperlukan';
+    bigTxt=fm[0]+' '+fm[1];big=fm[0]+'<small>'+fm[1]+'</small>';
+  } else {
+    lbl='Massa molar relatif, M<sub>r</sub>';
+    bigTxt=sig(r.Mr);big=bigTxt+'<small>g/mol</small>';
+  }
+  $('rLabel').innerHTML=lbl;
+  $('rBig').innerHTML=big;
+  $('rSub').innerHTML='Naik <b>'+nf(dTu,dd)+' '+(u==='K'?'K':un.sym)+'</b> dari pelarut murni ('+nf(un.conv(r.tb0),dd)+' '+un.sym+').';
+  $('thermo').innerHTML=thermoSVG(r.tb0,r.tb,u);
+  $('dockL').innerHTML=plain(lbl);
+  $('dockV').textContent=bigTxt+(r.mode==='tb'?' '+un.sym:(r.mode==='mr'?' g/mol':''));
+
+  var rows=[];
+  rows.push(['Molalitas, m',sig(r.m)+' mol/kg']);
+  if(isFinite(r.mol)&&r.mode!=='tb'||(r.mode==='tb'&&isFinite(r.mol)))rows.push(['Mol zat terlarut',sig(r.mol)+' mol']);
+  if(isFinite(r.p))rows.push(['Massa pelarut',sig(r.p)+' g']);
+  rows.push(['Faktor van\'t Hoff, i',sig(r.i,5)]);
+  rows.push(['K<sub>b</sub> pelarut',sig(r.kb)+' °C·kg/mol']);
+  rows.push(['ΔT<sub>b</sub>',nf(dTu,dd)+' '+(u==='K'?'K':un.sym)]);
+  rows.push(['T<sub>b</sub> pelarut murni',nf(un.conv(r.tb0),dd)+' '+un.sym]);
+  rows.push(['T<sub>b</sub> larutan',nf(un.conv(r.tb),dd)+' '+un.sym]);
+  if(r.mode==='massa')rows.push(['Massa zat terlarut',fmtMass(r.gram).join(' ')]);
+  if(r.mode==='mr')rows.push(['M<sub>r</sub> zat',sig(r.Mr)+' g/mol']);
+  $('det').innerHTML=rows.map(function(x){return '<dt>'+x[0]+'</dt><dd>'+x[1]+'</dd>'}).join('');
+
+  $('steps').innerHTML=r.steps.map(function(x,k){return '<li><h3>'+(k+1)+'. '+x[0]+'</h3><div class="eq">'+x[1]+'</div></li>'}).join('');
+
+  $('plot').innerHTML=chartSVG(r,u);
+  $('legend').innerHTML='<span><i></i>Larutan ini (i = '+sig(r.i,4)+')</span>'+(r.i!==1?'<span><i class="b"></i>Jika non-elektrolit (i = 1)</span>':'');
+}
+
+function renderHist(){
+  var ul=$('hist');
+  ul.innerHTML=S.hist.map(function(h){return '<li>'+h+'</li>'}).join('');
+  $('histEmpty').hidden=S.hist.length>0;
+  $('histActions').hidden=S.hist.length===0;
+}
+var toastT;
+function toast(msg){var t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(function(){t.hidden=true},1900)}
+function copyText(t){
+  return new Promise(function(res){
+    var done=false;
+    try{
+      if(navigator.clipboard&&navigator.clipboard.writeText){
+        navigator.clipboard.writeText(t).then(function(){res(true)},function(){res(fallback())});done=true;
+      }
+    }catch(e){}
+    if(!done)res(fallback());
+    function fallback(){
+      try{var ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();var ok=document.execCommand('copy');ta.remove();return ok}catch(e){return false}
+    }
+  });
+}
+
+/* ---------- peristiwa ---------- */
+function setMode(m){S.mode=m;render()}
+function applyExample(k){
+  var e=EX[k];
+  S.mode='tb';
+  $('cmode').value='massa';
+  $('solvent').value=e.sv;applySolvent();
+  $('solute').value=e.su;applySolute();
+  $('g').value=e.g;$('p').value=e.p;$('gUnit').value='g';$('pUnit').value='g';
+  render();
+}
+document.addEventListener('input',function(ev){
+  var t=ev.target;if(!t||!t.id)return;
+  if(t.id==='solvent')applySolvent();
+  else if(t.id==='tb0'||t.id==='kb')$('solvent').value='manual';
+  else if(t.id==='solute')applySolute();
+  else if(t.id==='mr'||t.id==='n'||t.id==='alpha')$('solute').value='manual';
+  render();
+});
+document.addEventListener('click',function(ev){
+  var b=ev.target.closest('button');if(!b)return;
+  if(b.hasAttribute('data-mode')){setMode(b.getAttribute('data-mode'))}
+  else if(b.hasAttribute('data-type')){S.type=b.getAttribute('data-type');render()}
+  else if(b.hasAttribute('data-unit')){S.unit=b.getAttribute('data-unit');render()}
+  else if(b.hasAttribute('data-ex')){applyExample(+b.getAttribute('data-ex'))}
+  else if(b.id==='reset'){applyExample(0)}
+  else if(b.id==='save'){
+    if(S.last){S.hist.unshift(S.last.summary);if(S.hist.length>10)S.hist.pop();renderHist();toast('Tersimpan ke riwayat')}
+  }
+  else if(b.id==='copy'){
+    if(S.last){
+      var txt=[plain(S.last.summary),''].concat(S.last.steps.map(function(x,k){return (k+1)+'. '+x[0]+'\n   '+plain(x[1])})).join('\n');
+      copyText(txt).then(function(ok){toast(ok?'Langkah disalin':'Tidak bisa menyalin di sini')});
+    }
+  }
+  else if(b.id==='clearHist'){S.hist=[];renderHist()}
+  else if(b.id==='dock'){$('hasil').scrollIntoView({block:'start'})}
+});
+
+fillSelects();
+applyExample(0);
+renderHist();
+})();
+</script>
+</body>
+</html>
